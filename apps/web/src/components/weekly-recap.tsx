@@ -3,6 +3,7 @@ import styles from "./weekly-recap.module.css";
 import { z } from "zod";
 import { runLogToday } from "@/lib/run-log-dates";
 import type { SavedRunLog } from "@/lib/schemas/run-log";
+import type { SavedManualRun } from "@/lib/schemas/manual-run";
 import type { TrainingPlan } from "@/types/training";
 
 const count = z.number().int().min(0).max(7);
@@ -11,11 +12,11 @@ const factsSchema = z.object({
   week_start: z.iso.date(), as_of: z.iso.date(),
   planned_runs: count, planned_minutes: minutes, completed_runs: count,
   recorded_minutes: minutes, skipped_runs: count, past_without_feedback: count,
-  due_today: count, upcoming_runs: count,
+  due_today: count, upcoming_runs: count, extra_runs: count,
 });
 
-export default async function WeeklyRecap({ plan, logs }: {
-  plan: TrainingPlan; logs: SavedRunLog[];
+export default async function WeeklyRecap({ plan, logs, manualRuns }: {
+  plan: TrainingPlan; logs: SavedRunLog[]; manualRuns: SavedManualRun[];
 }) {
   const today = runLogToday(new Date());
   let facts;
@@ -34,6 +35,9 @@ export default async function WeeklyRecap({ plan, logs }: {
           planId, planVersion, sessionId, feedback: { status: feedback.status,
             completedOn: feedback.completedOn, actualMinutes: feedback.actualMinutes },
         })),
+        manualRuns: manualRuns.map(({ id, sessionId, completedOn, actualMinutes }) => ({
+          id, sessionId, completedOn, actualMinutes,
+        })),
       }),
     });
     if (!response.ok) throw Error("Recap unavailable");
@@ -47,6 +51,7 @@ export default async function WeeklyRecap({ plan, logs }: {
     [facts.past_without_feedback, "without feedback"],
     [facts.due_today, "due today"],
     [facts.upcoming_runs, "upcoming"],
+    [facts.extra_runs, "extra runs"],
   ] as const;
   const statusLine = statuses.filter(([n]) => n > 0)
     .map(([n, label]) => n + " " + label).join(" · ");
@@ -60,7 +65,7 @@ export default async function WeeklyRecap({ plan, logs }: {
       <dl className={styles.metrics}>
         <div>
           <dt>Runs completed</dt>
-          <dd>{facts.completed_runs} <small>of {facts.planned_runs}</small></dd>
+          <dd>{facts.completed_runs} <small>of {facts.planned_runs} planned</small></dd>
         </div>
         <div>
           <dt>Minutes recorded</dt>

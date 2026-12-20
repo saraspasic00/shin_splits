@@ -15,6 +15,7 @@ test("saved upcoming week responds to check-ins without a profile save", async t
     review_key:null,review_version:null};
   const reports = [];
   const logs = [];
+  const manualRuns = [];
   let previews = 0;
   const prefix = "data:text/javascript,";
   const mods = {
@@ -41,8 +42,8 @@ test("saved upcoming week responds to check-ins without a profile save", async t
   const {prepareOrReviewWeek} = await import("../src/lib/review-upcoming-week.ts");
   const db = {
     from(table) {
-      assert.ok(["training_plans","check_ins","run_logs"].includes(table));
-      let rows = table === "run_logs" ? logs : reports;
+      assert.ok(["training_plans","check_ins","run_logs","manual_runs"].includes(table));
+      let rows = table === "run_logs" ? logs : table === "manual_runs" ? manualRuns : reports;
       return {
         select(){return this},
         eq(field,value){
