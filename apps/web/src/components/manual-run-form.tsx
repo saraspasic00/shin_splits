@@ -4,6 +4,8 @@ import { useRef, useState, type SubmitEvent } from "react";
 import {
   manualRunReceiptSchema,
   manualRunRequestSchema,
+  manualRunDeleteReceiptSchema,
+  manualRunDeleteRequestSchema,
   sameManualRun,
   type SavedManualRun,
 } from "@/lib/schemas/manual-run";
@@ -22,6 +24,7 @@ type Props = {
 export default function ManualRunForm({ planId, sessionId, date, today, initialRun }: Props) {
   const [saved, setSaved] = useState(initialRun);
   const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [minutes, setMinutes] = useState(String(initialRun?.actualMinutes ?? ""));
   const [effort, setEffort] = useState(String(initialRun?.perceivedEffort ?? ""));
   const [note, setNote] = useState(initialRun?.note ?? "");
@@ -85,6 +88,60 @@ export default function ManualRunForm({ planId, sessionId, date, today, initialR
     }
   }
 
+  async function handleDelete() {
+    if (!saved || inFlight.current) return;
+
+    const input = manualRunDeleteRequestSchema.safeParse({
+      planId,
+      sessionId,
+      expectedRevision: saved.revision,
+    });
+    if (!input.success) {
+      setError("This extra run can’t be deleted from the current view. Reload your week and try again.");
+      return;
+    }
+
+    inFlight.current = true;
+    setPending(true);
+    setError(null);
+    setMessage("");
+    let navigating = false;
+
+    try {
+      const response = await fetch("/api/manual-runs", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input.data),
+        signal: AbortSignal.timeout(10000),
+      });
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const serverMessage = typeof body === "object" && body !== null
+          && "message" in body && typeof body.message === "string" ? body.message : null;
+        setError(serverMessage ?? "We couldn’t confirm the deletion. Your run is still shown here.");
+        return;
+      }
+
+      const receipt = manualRunDeleteReceiptSchema.safeParse(body);
+      if (!receipt.success || receipt.data.id !== saved.id
+          || receipt.data.planId !== planId || receipt.data.sessionId !== sessionId) {
+        setError("We couldn’t verify the deletion. Reload to check your run.");
+        return;
+      }
+
+      setMessage("Deleted. Refreshing your week…");
+      window.location.assign(weekHref(mondayOf(date)));
+      navigating = true;
+    } catch {
+      setError("We couldn’t confirm the deletion. Check your connection and try again.");
+    } finally {
+      if (!navigating) {
+        inFlight.current = false;
+        setPending(false);
+      }
+    }
+  }
+
   return (
     <div className={styles.manualRun}>
       {saved ? (
@@ -103,11 +160,42 @@ export default function ManualRunForm({ planId, sessionId, date, today, initialR
         <p className={styles.hint}>You can add a run after {formatRunDate(date)}.</p>
       ) : (
         <>
-          <button type="button" className={styles.manualRunToggle}
-            onClick={() => { setEditing(value => !value); setError(null); }}>
-            {editing ? "Cancel" : saved ? "Edit extra run" : "Add a run"}
-          </button>
-          {editing && (
+          {!confirmDelete && (
+            <div className={styles.manualRunActions}>
+              <button type="button" className={styles.manualRunToggle}
+                disabled={pending}
+                onClick={() => { setEditing(value => !value); setError(null); }}>
+                {editing ? "Cancel" : saved ? "Edit extra run" : "Add a run"}
+              </button>
+              {saved && (
+                <button type="button" className={styles.manualRunDelete}
+                  disabled={pending}
+                  onClick={() => { setConfirmDelete(true); setError(null); setMessage(""); }}>
+                  Delete extra run
+                </button>
+              )}
+            </div>
+          )}
+
+          {confirmDelete && (
+            <section className={styles.manualRunConfirm} aria-label="Confirm deletion">
+              <p>Delete the extra run from {formatRunDate(date)}? This can’t be undone.</p>
+              <div className={styles.manualRunActions}>
+                <button type="button" className={styles.manualRunDelete}
+                  disabled={pending} onClick={handleDelete}>
+                  {pending ? "Deleting…" : "Delete run"}
+                </button>
+                <button type="button" className={styles.manualRunToggle}
+                  disabled={pending}
+                  onClick={() => { setConfirmDelete(false); setError(null); }}>
+                  Keep run
+                </button>
+              </div>
+              {error && <p className={styles.error} role="alert">{error}</p>}
+            </section>
+          )}
+
+          {editing && !confirmDelete && (
             <form className={styles.form} onSubmit={handleSubmit} aria-busy={pending}>
               <fieldset disabled={pending} className={styles.fields}>
                 <legend className={styles.srOnly}>Additional run details</legend>
