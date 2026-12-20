@@ -28,8 +28,12 @@ export default async function LoggedWeeklyPlan({ plan }: { plan: TrainingPlan })
       )}
       <WeeklyPlan plan={plan} logs={result.ok ? result.logs : null} manualRuns={manualRuns} />
       {result.ok && manualResult.ok && <Suspense fallback={null}>
-        <WeeklyRecap plan={plan} logs={result.logs} manualRuns={manualRuns} />
-      </Suspense>}
+  <WeeklyRecap
+    plan={plan}
+    logs={result.logs}
+    manualRuns={manualResult.runs}
+  />
+</Suspense>}
     </>
   );
 }
