@@ -9,6 +9,12 @@ export const manualRunRequestSchema = z.strictObject({
   note: z.string().trim().max(1000),
 });
 
+export const manualRunDeleteRequestSchema = z.strictObject({
+  planId: z.uuid(),
+  sessionId: z.uuid(),
+  expectedRevision: z.number().int().positive(),
+});
+
 export const savedManualRunSchema = z.object({
   id: z.uuid(),
   planId: z.uuid(),
@@ -24,6 +30,13 @@ export const savedManualRunSchema = z.object({
 export const manualRunReceiptSchema = z.object({
   status: z.literal("saved"),
   run: savedManualRunSchema,
+});
+
+export const manualRunDeleteReceiptSchema = z.object({
+  status: z.literal("deleted"),
+  id: z.uuid(),
+  planId: z.uuid(),
+  sessionId: z.uuid(),
 });
 
 const rowSchema = z.object({
@@ -66,3 +79,4 @@ export function sameManualRun(
 
 export type SavedManualRun = z.infer<typeof savedManualRunSchema>;
 export type ManualRunRequest = z.infer<typeof manualRunRequestSchema>;
+export type ManualRunDeleteRequest = z.infer<typeof manualRunDeleteRequestSchema>;

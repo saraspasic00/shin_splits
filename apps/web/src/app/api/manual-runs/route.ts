@@ -4,6 +4,8 @@ import {
   manualRunFromRow,
   manualRunReceiptSchema,
   manualRunRequestSchema,
+  manualRunDeleteReceiptSchema,
+  manualRunDeleteRequestSchema,
   sameManualRun,
 } from "@/lib/schemas/manual-run";
 
@@ -87,5 +89,72 @@ export async function POST(request: Request) {
     return reply(receipt);
   } catch {
     return reply({ message: "We couldn’t confirm the save. Your answers are still here; try again." }, 503);
+  }
+}
+
+
+export async function DELETE(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return reply({ message: "Request origin not allowed." }, 403);
+  }
+  if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
+    return reply({ message: "Send the run reference as JSON." }, 415);
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return reply({ message: "Sign in before deleting your run." }, 401);
+    }
+
+    let body: unknown;
+    try { body = await request.json(); }
+    catch { return reply({ message: "The request must contain valid JSON." }, 400); }
+
+    const input = manualRunDeleteRequestSchema.safeParse(body);
+    if (!input.success) {
+      return reply({ message: "Reload the week and try deleting the extra run again." }, 422);
+    }
+
+    const { planId, sessionId, expectedRevision } = input.data;
+    const { data, error } = await supabase.rpc("delete_manual_run", {
+      p_plan_id: planId,
+      p_session_id: sessionId,
+      p_expected_revision: expectedRevision,
+    });
+
+    if (error) {
+      if (error.message.includes("AUTH_REQUIRED")) {
+        return reply({ message: "Sign in before deleting your run." }, 401);
+      }
+      if (error.message.includes("RUN_NOT_FOUND")) {
+        return reply({ message: "This extra run has already been deleted. Reload your week." }, 404);
+      }
+      if (error.message.includes("LOG_CONFLICT")) {
+        return reply({ message: "This extra run changed. Reload before deleting it." }, 409);
+      }
+      if (error.message.includes("INVALID_DELETE")) {
+        return reply({ message: "Reload the week and try again." }, 422);
+      }
+      return reply({ message: "We couldn’t confirm the deletion. Your run is still shown here; try again." }, 503);
+    }
+
+    const receipt = manualRunDeleteReceiptSchema.safeParse({
+      status: "deleted", id: data, planId, sessionId,
+    });
+    if (!receipt.success) {
+      return reply({ message: "We couldn’t verify the deletion. Reload to check your run." }, 502);
+    }
+
+    try {
+      revalidatePath("/plan");
+      revalidatePath("/");
+    } catch { /* The pages also fetch account data at request time. */ }
+
+    return reply(receipt.data);
+  } catch {
+    return reply({ message: "We couldn’t confirm the deletion. Check your connection and try again." }, 503);
   }
 }

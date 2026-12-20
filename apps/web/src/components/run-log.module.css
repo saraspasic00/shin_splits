@@ -146,3 +146,31 @@
   cursor: pointer;
 }
 .manualRunToggle:hover { background: var(--sage); }
+.manualRunActions { display: grid; grid-template-columns: 1fr; gap: .5rem; }
+.manualRunDelete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  border: 1px solid var(--terracotta);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--terracotta);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.manualRunDelete:hover { background: color-mix(in srgb, var(--terracotta) 10%, transparent); }
+.manualRunDelete:disabled { cursor: not-allowed; opacity: .6; }
+.manualRunConfirm {
+  display: grid;
+  gap: .65rem;
+  padding: .75rem;
+  border: 1px solid var(--terracotta);
+  border-radius: 6px;
+}
+.manualRunConfirm p { margin: 0; font-size: .85rem; }
