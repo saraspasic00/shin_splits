@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const after = new URL(request.url).searchParams.get("after");
   if (after && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(after))
     return new Response(null, { status: 400 });
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const week = getNextWeekStart();
