@@ -6,15 +6,15 @@ type Decision = { choice: Choice; source: "baseline" | "fallback" | "ollama" };
 
 export type CompletedRun = {
   date: string;
-  plannedMinutes: number;
+  source: "planned" | "manual";
+  plannedMinutes: number | null;
   actualMinutes: number;
-  plannedEffort: "easy" | "steady";
+  plannedEffort: "easy" | "steady" | null;
   perceivedEffort: number | null;
 };
 
-export function repeatedHardEasyRuns(runs: CompletedRun[]) {
-  return runs.filter(run => run.plannedEffort === "easy"
-    && run.perceivedEffort !== null && run.perceivedEffort >= 8).length >= 2;
+export function repeatedHardRuns(runs: CompletedRun[]) {
+  return runs.filter(run => run.perceivedEffort !== null && run.perceivedEffort >= 8).length >= 2;
 }
 
 export async function chooseWeek(
@@ -23,7 +23,7 @@ export async function chooseWeek(
   runs: CompletedRun[] = [],
 ): Promise<Decision> {
   const flaggedDays = recent.filter(day => day.energy === "low" || day.sleep === "poor").length;
-  const repeatedEffort = repeatedHardEasyRuns(runs);
+  const repeatedEffort = repeatedHardRuns(runs);
   if (flaggedDays < 2 && !repeatedEffort) return { choice: "keep", source: "baseline" };
 
   const shorten = repeatedEffort || (flaggedDays >= 2 && flaggedDays * 2 >= recent.length);
@@ -44,7 +44,7 @@ export async function chooseWeek(
         format: { type: "object", properties: { choice: { type: "string", enum: ["keep", "shorten"] } },
           required: ["choice"], additionalProperties: false },
         messages: [
-          { role: "system", content: "Choose keep or shorten for the upcoming easy running week. Weigh repeated low energy or poor sleep and whether recent reports improved. Shorten reduces scheduled minutes by around ten percent. Consider planned versus recorded minutes alongside effort on completed runs. Repeated high ratings on easy runs can support shortening even with good check-ins. Short duration alone does not establish fatigue. Null effort and missing days are unknown. Return only the JSON decision." },
+          { role: "system", content: "Choose keep or shorten for the upcoming easy running week. Weigh repeated low energy or poor sleep and whether recent reports improved. Shorten reduces scheduled minutes by around ten percent. Consider planned versus recorded minutes alongside effort on completed runs. Repeated high effort ratings on any recent run can support shortening even with good check-ins. Manual runs have null planned minutes and null planned effort: they were recorded on days without a scheduled run, so do not infer a planned target for them. Short duration alone does not establish fatigue. Null effort and missing days are unknown. Return only the JSON decision." },
           { role: "user", content: JSON.stringify({ goal: profile.goal, experience: profile.experience,
               weeklyMinutes: profile.currentWeeklyMinutes, sessionLimit: profile.maxSessionMinutes,
               completedRunsOldestFirst: runs, reportedDaysOldestFirst: recent }) },

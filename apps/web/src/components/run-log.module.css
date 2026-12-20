@@ -127,3 +127,22 @@
   .pair { grid-template-columns: 1fr; }
   .fields input, .fields select, .fields textarea { font-size: 1rem; }
 }
+
+.manualRun { display: grid; gap: .75rem; margin-top: .75rem; }
+.manualRunToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--forest);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--forest);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.manualRunToggle:hover { background: var(--sage); }

@@ -1,20 +1,30 @@
 import Link from "next/link";
 import type { TrainingPlan } from "@/types/training";
 import type { SavedRunLog } from "@/lib/schemas/run-log";
-import { formatRunDate } from "@/lib/run-log-dates";
+import type { SavedManualRun } from "@/lib/schemas/manual-run";
+import { formatRunDate, runLogToday } from "@/lib/run-log-dates";
 import { logsForPlan, summarizeRunLogs } from "@/lib/run-log-summary";
+import ManualRunForm from "./manual-run-form";
 import styles from "./run-log.module.css";
 
-type Props = { plan: TrainingPlan; logs?: readonly SavedRunLog[] | null };
+type Props = {
+  plan: TrainingPlan;
+  logs?: readonly SavedRunLog[] | null;
+  manualRuns?: readonly SavedManualRun[] | null;
+};
 
 const dayFormatter = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" });
 const dateFormatter = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
 
-export default function WeeklyPlan({ plan, logs = [] }: Props) {
+export default function WeeklyPlan({ plan, logs = [], manualRuns = [] }: Props) {
   const runs = plan.sessions.filter((session) => session.kind === "run");
   const plannedMinutes = runs.reduce((total, run) => total + run.durationMinutes, 0);
   const bySession = logsForPlan(logs ?? [], plan);
   const progress = summarizeRunLogs([...bySession.values()]);
+  const manualBySession = new Map((manualRuns ?? []).map(run => [run.sessionId, run]));
+  const manualMinutes = (manualRuns ?? []).reduce((total, run) => total + run.actualMinutes, 0);
+  const totalCompleted = progress.completed + (manualRuns?.length ?? 0);
+  const totalRecorded = progress.actualMinutes + manualMinutes;
 
   return (
     <section id="week" className="weekly-plan" aria-label="Weekly training schedule">
@@ -23,9 +33,10 @@ export default function WeeklyPlan({ plan, logs = [] }: Props) {
         <span aria-hidden="true" className="overview-divider" />
         <p><strong>{plannedMinutes}</strong> planned minutes</p>
       </div>
-      {bySession.size > 0 && (
+      {(bySession.size > 0 || (manualRuns?.length ?? 0) > 0) && (
         <p className={styles.progress}>
-          {progress.completed} completed · {progress.skipped} skipped · {progress.actualMinutes} min recorded
+          {totalCompleted} completed · {progress.skipped} skipped · {totalRecorded} min recorded
+          {(manualRuns?.length ?? 0) > 0 ? ` · ${manualRuns!.length} extra` : ""}
         </p>
       )}
 
@@ -35,6 +46,7 @@ export default function WeeklyPlan({ plan, logs = [] }: Props) {
           const isRun = session.kind === "run";
           const log = bySession.get(session.id);
           const feedback = log?.feedback;
+          const manualRun = !isRun ? manualBySession.get(session.id) : undefined;
           return (
             <li className="session-row" key={session.id}>
               <time className="session-date" dateTime={session.date}>
@@ -42,7 +54,7 @@ export default function WeeklyPlan({ plan, logs = [] }: Props) {
                 <span>{dateFormatter.format(date)}</span>
               </time>
               <details className={`workout-card ${isRun ? "workout-card-run" : "workout-card-rest"} ${styles.calendarCard}`}
-                data-outcome={feedback?.status}>
+                data-outcome={feedback?.status ?? (manualRun ? "completed" : undefined)}>
                 <summary className="workout-summary">
                   <span className="workout-symbol" aria-hidden="true">
                     {isRun ? (
@@ -67,6 +79,11 @@ export default function WeeklyPlan({ plan, logs = [] }: Props) {
                         {feedback.status === "completed" ? `Completed · ${feedback.actualMinutes} min` : "Skipped"}
                       </span>
                     )}
+                    {manualRun && (
+                      <span className={styles.outcomeBadge} data-outcome="completed">
+                        ✓ Extra run · {manualRun.actualMinutes} min
+                      </span>
+                    )}
                   </span>
                   <svg className="workout-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="m7 10 5 5 5-5" />
@@ -89,7 +106,20 @@ export default function WeeklyPlan({ plan, logs = [] }: Props) {
                         </>
                       )}
                     </dl>
-                  ) : <p>There is no running session planned for this day.</p>}
+                  ) : (
+                    <>
+                      <p>{manualRun ? "You recorded an additional run on this rest day." : "There is no running session planned for this day."}</p>
+                      {plan.source !== "sample" && manualRuns !== null && (
+                        <ManualRunForm
+                          planId={plan.id}
+                          sessionId={session.id}
+                          date={session.date}
+                          today={runLogToday(new Date())}
+                          initialRun={manualRun ?? null}
+                        />
+                      )}
+                    </>
+                  )}
                   {feedback?.note && <p className={styles.feedbackNote}>{feedback.note}</p>}
                   {isRun && plan.source !== "sample" && logs !== null && (
                     <Link className={styles.calendarAction} href={{
