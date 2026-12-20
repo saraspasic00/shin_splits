@@ -21,6 +21,18 @@ export function isWeek(value: unknown): value is string {
   return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value) && day.getUTCDay() === 1;
 }
 
+// Fill a gap for this week or next week, but don't recreate arbitrary
+// historical weeks when someone navigates backwards.
+export function shouldGenerateMissingWeek(
+  selectedWeek: string | undefined,
+  currentWeek: string,
+  nextWeek: string,
+): boolean {
+  return selectedWeek === undefined
+    || selectedWeek === currentWeek
+    || selectedWeek === nextWeek;
+}
+
 export function weekHref(week: string) {
   return "/plan?week=" + encodeURIComponent(week);
 }
