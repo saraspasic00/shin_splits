@@ -9,7 +9,7 @@ import { ensureWeek } from "@/lib/ensure-week";
 import { createClient } from "@/lib/supabase/server";
 import { getNextWeekStart } from "@/lib/saved-plan";
 import { getWeekPlan } from "@/lib/week-plans";
-import { currentMonday, isWeek, offsetDate, weekHref } from "@/lib/week-calendar";
+import { currentMonday, isWeek, offsetDate, shouldGenerateMissingWeek, weekHref } from "@/lib/week-calendar";
 import { formatRunDate } from "@/lib/run-log-dates";
 import styles from "./week-nav.module.css";
 
@@ -37,15 +37,17 @@ async function PlanContent({ searchParams }: Props) {
   const nextStart = getNextWeekStart();
   let result = await getWeekPlan(user.id, week, current);
   let reason = "";
-  if (result.ok && !result.saved && (!week || week === nextStart)) {
+  if (result.ok && !result.saved && shouldGenerateMissingWeek(week, current, nextStart)) {
+    const targetWeek = week ?? nextStart;
+    const weekLabel = targetWeek === current ? "this week" : "next week";
     try {
-      const outcome = await ensureWeek(db, user.id, nextStart);
-      if (outcome === "missing-profile") reason = "Set up your running profile to get your first week.";
-      else if (outcome === "later-week") reason = "Your next training week isn’t ready yet.";
+      const outcome = await ensureWeek(db, user.id, targetWeek);
+      if (outcome === "missing-profile") reason = `Set up your running profile to get a plan for ${weekLabel}.`;
+      else if (outcome === "later-week") reason = `Your plan for ${weekLabel} isn’t ready yet.`;
       else if (outcome === "unsupported") reason = "Please check the recent running totals in your profile.";
       else result = await getWeekPlan(user.id, week, current);
     } catch {
-      return <PlanError message="We couldn’t prepare your week. Please try again." retryHref={weekHref(nextStart)} />;
+      return <PlanError message={`We couldn’t prepare ${weekLabel}. Please try again.`} retryHref={weekHref(targetWeek)} />;
     }
   }
   if (!result.ok) return <PlanError message={result.message} retryHref={week ? weekHref(week) : "/plan"} />;

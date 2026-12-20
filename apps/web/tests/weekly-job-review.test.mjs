@@ -88,7 +88,7 @@ test("saved upcoming week responds to check-ins without a profile save", async t
   reports.splice(0);
   assert.equal(await run(),"updated");
   assert.deepEqual(row.plan.sessions,sessions);
-  const runRow = { status:"completed", completed_on:"2026-11-10", actual_minutes:45,
+  const runRow = { status:"completed", completed_on:"2026-11-16", actual_minutes:45,
     perceived_effort:8, planned_session:{durationMinutes:45,effort:"easy"} };
   logs.push(runRow, {...runRow, completed_on:"2026-11-23", perceived_effort:9});
   assert.equal(await run(),"updated");

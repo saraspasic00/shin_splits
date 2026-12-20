@@ -5,19 +5,30 @@ import { checkInRequestSchema } from "./schemas/check-in";
 import type { PlanPreview } from "./schemas/plan-preview";
 import type { RunnerProfile } from "./schemas/runner-profile";
 import { plannedRunSchema, runFeedbackSchema } from "./schemas/run-log";
-import { runLogToday } from "./run-log-dates";
 import { offsetDate } from "./week-calendar";
-
-export async function recentWeekReports(db: SupabaseClient, userId: string, weekStart: string) {
+import { runLogToday } from "./run-log-dates";
+export async function recentWeekReports(
+  db: SupabaseClient,
+  userId: string,
+  weekStart: string,
+) {
   const today = runLogToday(new Date());
+  const previousDay = offsetDate(weekStart, -1);
+
+  // Never include data later than today, even for an upcoming week.
+  const historyEnd = previousDay < today ? previousDay : today;
+  const checkInStart = offsetDate(historyEnd, -6);
+  const runsStart = offsetDate(historyEnd, -13);
+
   const [checkIns, completed] = await Promise.all([
     db.from("check_ins").select("date,energy,sleep")
-      .eq("user_id", userId).gte("date", offsetDate(today, -6)).lte("date", today)
-      .lt("date", weekStart).order("date"),
+      .eq("user_id", userId)
+      .gte("date", checkInStart).lte("date", historyEnd)
+      .order("date"),
     db.from("run_logs").select("completed_on,actual_minutes,perceived_effort,planned_session")
       .eq("user_id", userId).eq("status", "completed")
-      .gte("completed_on", offsetDate(today, -13)).lte("completed_on", today)
-      .lt("completed_on", weekStart).order("completed_on").order("id"),
+      .gte("completed_on", runsStart).lte("completed_on", historyEnd)
+      .order("completed_on").order("id"),
   ]);
   if (checkIns.error || !checkIns.data || completed.error || !completed.data) {
     throw Error("Recent training history unavailable");
