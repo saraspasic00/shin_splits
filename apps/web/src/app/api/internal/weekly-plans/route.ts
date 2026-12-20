@@ -11,9 +11,13 @@ export async function POST(request: Request) {
   const after = new URL(request.url).searchParams.get("after");
   if (after && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(after))
     return new Response(null, { status: 400 });
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!, {
+const db = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SECRET_KEY!,
+  {
     auth: { persistSession: false, autoRefreshToken: false }
-  });
+  }
+);
   const week = getNextWeekStart();
   let query = db.from("runner_profiles").select("user_id").order("user_id").limit(5);
   if (after) query = query.gt("user_id", after);
